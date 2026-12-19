@@ -1,0 +1,19 @@
+{
+  "name": "حقل — دليل أمراض وآفات المحاصيل المصرية",
+  "short_name": "حقل",
+  "description": "دليل أمراض وآفات المحاصيل المصرية ومفتاح تشخيص بالأعراض يعمل بدون إنترنت.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBF7EF",
+  "theme_color": "#1F7A45",
+  "categories": ["agriculture", "productivity", "reference"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
