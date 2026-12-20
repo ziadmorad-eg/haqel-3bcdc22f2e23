@@ -40,7 +40,7 @@ const I18N = {
     egPartialNote: 'الأعراض والمسبب من مصدر مصري، وقائمة المواد الفعالة تحتاج تأكيداً من ملصق التسجيل المصري.',
     camTitle: 'الكاميرا',
     photoDiag: 'شخّص الصورة داخل التطبيق',
-    photoDiagIntro: 'التطبيق لا يحلل الصورة آليًا. الصورة معك للمراجعة، والتشخيص مبني على إجاباتك: المحصول، الجزء المصاب، وشكل العَرَض. النتيجة أقرب ثلاثة احتمالات من قاعدة البيانات، وكل احتمال يفتح بطاقته.',
+    photoDiagIntro: 'التشخيص مبني على إجاباتك: المحصول، الجزء المصاب، وشكل العَرَض. النتيجة أقرب ثلاثة احتمالات، وكل احتمال يفتح بطاقته.',
     photoNone: 'لا توجد صورة بعد. ارجع إلى الكاميرا واختر صورة أولًا.',
     photoNote: 'الصورة للعرض والمراجعة فقط، ولا تُرسل ولا تُحلل داخل التطبيق.',
     likely: 'احتمال مرجّح',
@@ -49,7 +49,9 @@ const I18N = {
     confirmWhat: 'ما يؤكد التشخيص',
     confirmBody: 'رؤية الأعراض نفسها على أكثر من نبات في الحقل، أو فحص عينة في المعمل. النسبة هنا تعني مطابقة إجاباتك لبنود البطاقة، وليست تحليلًا للصورة.',
     stepCrop: '١ المحصول', stepPart: '٢ الجزء المصاب', stepSigns: '٣ شكل العَرَض',
-    camIntro: 'صوّر الورقة أو الثمرة المصابة الآن بكاميرا هاتفك، أو اختر صورة موجودة على هاتفك من معرض الصور. بعد اختيار الصورة، اضغط «شخّص الصورة داخل التطبيق» لتصل إلى أقرب الاحتمالات من قاعدة البيانات. زر المشاركة اختياري، ويفتح قائمة المشاركة في هاتفك إن أردت أن ترسلها للمساعد.',
+    camIntro: 'صوّر الورقة أو الثمرة المصابة، أو اختر صورة من معرض الصور. أول ما الصورة تتحمّل، الأسئلة تبدأ على طول.',
+    camPrivacy: 'الصورة تفضل على هاتفك: التطبيق لا يرسلها ولا يحلّلها.',
+    changePhoto: 'تغيير الصورة',
     camOpen: 'صوّر الآن بكاميرا الهاتف',
     camChoose: 'اختر صورة من معرض الصور',
     camLive: 'كاميرا مباشرة',
@@ -133,7 +135,7 @@ const I18N = {
     egPartialNote: 'Symptoms and causal agent come from an Egyptian source; the ingredient list still needs checking against the Egyptian registered label.',
     camTitle: 'Camera',
     photoDiag: 'Diagnose the photo in the app',
-    photoDiagIntro: 'The app does not analyse the photo itself. The photo stays with you for reference, and the diagnosis is built from your answers: the crop, the affected part, and the symptom pattern. You get the three closest candidates from the database, and each one opens its card.',
+    photoDiagIntro: 'The diagnosis is built from your answers: the crop, the affected part, and the symptom pattern. You get the three closest candidates, and each one opens its card.',
     photoNone: 'No photo yet. Go back to the camera and choose one first.',
     photoNote: 'The photo is shown for reference only. It is not sent anywhere and it is not analysed in the app.',
     likely: 'Likely match',
@@ -142,7 +144,9 @@ const I18N = {
     confirmWhat: 'What would confirm it',
     confirmBody: 'Seeing the same symptoms on more than one plant in the field, or checking a sample in a lab. The percentage is how well your answers match the card, not an analysis of the photo.',
     stepCrop: '1 Crop', stepPart: '2 Affected part', stepSigns: '3 Symptom pattern',
-    camIntro: 'Photograph the affected leaf or fruit now with the phone camera, or pick a photo you already took from the gallery. Once you have a photo, tap “Diagnose the photo in the app” to reach the closest candidates from the database. Sharing is optional: it opens the phone share sheet if you want to send the photo to the assistant.',
+    camIntro: 'Photograph the affected leaf or fruit, or pick a photo from the gallery. As soon as the photo loads, the questions start.',
+    camPrivacy: 'The photo stays on your phone: the app does not send it anywhere or analyse it.',
+    changePhoto: 'Change photo',
     camOpen: 'Take a photo now',
     camChoose: 'Pick a photo from the gallery',
     camLive: 'Live camera',
@@ -587,6 +591,7 @@ function viewPhotoDiag(cropId, partId) {
 
   const shot = `
     <div class="shot-strip"><img src="${cam.photo}" alt="${esc(t('photoDiag'))}"></div>
+    <button type="button" class="chip-btn" id="changePhoto" style="align-self:flex-start">${esc(t('changePhoto'))}</button>
     <div class="tiny muted">${esc(t('photoNote'))}</div>`;
 
   const head = `<h1>${esc(t('photoDiag'))}</h1>`;
@@ -603,11 +608,9 @@ function viewPhotoDiag(cropId, partId) {
           </a>`).join('')}</div></section>`;
     }).join('');
     return `<div class="stack fade">
-      <a class="btn btn-ghost" href="#/camera" style="align-self:flex-start">${LANG === 'ar' ? '→' : '←'} ${esc(t('camTitle'))}</a>
       ${head}
-      <p class="lede">${esc(t('photoDiagIntro'))}</p>
       ${shot}
-      <div class="steps"><i class="step-dot on"></i><i class="step-dot"></i><i class="step-dot"></i></div>
+      <p class="lede">${esc(t('photoDiagIntro'))}</p>
       <h2>${esc(t('stepCrop'))}</h2>
       ${groups}
     </div>`;
@@ -619,7 +622,6 @@ function viewPhotoDiag(cropId, partId) {
     return `<div class="stack fade">
       <a class="btn btn-ghost" href="#/photo" style="align-self:flex-start">${LANG === 'ar' ? '→' : '←'} ${esc(t('back'))}</a>
       ${shot}
-      <div class="steps"><i class="step-dot on"></i><i class="step-dot"></i><i class="step-dot"></i></div>
       <div class="row-between"><h1 style="margin:0">${esc(pick(c))}</h1></div>
       <h2>${esc(t('stepPart'))}</h2>
       <div class="rows">
@@ -642,7 +644,6 @@ function viewPhotoDiag(cropId, partId) {
   return `<div class="stack fade">
     <a class="btn btn-ghost" href="#/photo/${cropId}" style="align-self:flex-start">${LANG === 'ar' ? '→' : '←'} ${esc(t('back'))}</a>
     ${shot}
-    <div class="steps"><i class="step-dot on"></i><i class="step-dot on"></i><i class="step-dot ${diag.tags.size ? 'on' : ''}"></i></div>
     <div class="row-between">
       <h1 style="margin:0">${esc(pick(c))}</h1>
       <span class="badge b-eg">${esc(pick(part))}</span>
@@ -749,32 +750,30 @@ function viewEntry(id) {
 
 function viewCamera() {
   const secure = window.isSecureContext;
-  return `<div class="stack fade">
-    <h1>${esc(t('camTitle'))}</h1>
-    <p class="lede">${esc(t('camIntro'))}</p>
-
-    <div class="cam-frame ${cam.photo ? '' : 'is-empty'}" id="camFrame">
-      ${cam.photo ? `<img id="shot" src="${cam.photo}" alt="${esc(t('camTitle'))}">` : `<div style="text-align:center"><div style="color:#7E9A86">${ICONS.camera}</div><div class="small" style="margin-top:10px;color:#9CB3A2">${esc(t('camEmpty'))}</div></div>`}
-    </div>
-
-    <div class="cam-actions">
+  const capture = `
       <label class="btn btn-primary btn-block" for="fileCam">${esc(t('camOpen'))}</label>
       <input id="fileCam" type="file" accept="image/*" capture="environment" hidden>
       <label class="btn btn-light btn-block" for="fileGal">${esc(t('camChoose'))}</label>
       <input id="fileGal" type="file" accept="image/*" hidden>
-      ${secure ? `<button type="button" class="btn btn-ghost btn-block" id="liveBtn">${esc(t('camLive'))}</button>` : `<div class="callout callout-info small">${esc(t('camHttps'))}</div>`}
-      ${cam.photo ? `
-        <a class="btn btn-primary btn-block" href="#/photo">${esc(t('photoDiag'))}</a>
-        <button type="button" class="btn btn-light btn-block" id="sendBtn">${esc(t('camSend'))}</button>
-        <div class="row" style="gap:10px">
-          <button type="button" class="btn btn-light grow" id="saveBtn">${cam.saved ? '✓ ' + esc(t('camSaved')) : esc(t('camSave'))}</button>
-          <button type="button" class="btn btn-ghost grow" id="retakeBtn">${esc(t('camRetake'))}</button>
-        </div>` : ''}
+      ${secure ? `<button type="button" class="btn btn-ghost btn-block" id="liveBtn">${esc(t('camLive'))}</button>` : `<div class="callout callout-info small">${esc(t('camHttps'))}</div>`}`;
+  return `<div class="stack fade">
+    <h1>${esc(t('camTitle'))}</h1>
+    <p class="lede">${esc(t('camIntro'))}</p>
+
+    ${cam.photo
+      ? `<div class="shot-strip"><img id="shot" src="${cam.photo}" alt="${esc(t('camTitle'))}"></div>`
+      : `<div class="cam-frame is-empty" id="camFrame"><div style="text-align:center"><div style="color:#7E9A86">${ICONS.camera}</div><div class="small" style="margin-top:10px;color:#9CB3A2">${esc(t('camEmpty'))}</div></div></div>`}
+
+    <div class="cam-actions">
+      ${cam.photo
+        ? `<a class="btn btn-primary btn-block" href="#/photo">${esc(t('photoDiag'))}</a>
+           <button type="button" class="btn btn-light btn-block" id="retakeBtn">${esc(t('camRetake'))}</button>
+           <button type="button" class="btn btn-ghost btn-block" id="sendBtn">${esc(t('camSend'))}</button>
+           <button type="button" class="btn btn-ghost btn-block" id="saveBtn">${cam.saved ? '✓ ' + esc(t('camSaved')) : esc(t('camSave'))}</button>`
+        : capture}
     </div>
 
-    <section class="callout callout-info">
-      <b>${esc(t('camWhat'))}</b><br>${esc(t('camWhatBody'))}
-    </section>
+    <div class="tiny muted">${esc(t('camPrivacy'))}</div>
     <div id="shareNote"></div>
   </div>`;
 }
@@ -853,6 +852,10 @@ function setLang(l) {
   const b = $('#langBtn');
   if (b) b.textContent = l === 'ar' ? 'EN' : 'ع';
   render();
+}
+
+function go(hash) {
+  if (location.hash === hash) render(); else location.hash = hash;
 }
 
 function render() {
@@ -938,7 +941,8 @@ function wire() {
       if (!f) return;
       cam.photo = await downscale(f);
       cam.saved = false;
-      render();
+      diag.tags = new Set();
+      go('#/photo');
     });
   }
 
@@ -964,8 +968,9 @@ function wire() {
           cv.getContext('2d').drawImage(v, 0, 0);
           cam.photo = cv.toDataURL('image/jpeg', 0.85);
           cam.saved = false;
+          diag.tags = new Set();
           stopStream();
-          render();
+          go('#/photo');
         };
         liveBtn.after(shotBtn);
       } catch (e) {
@@ -996,6 +1001,16 @@ function wire() {
 
   const saveBtn = $('#saveBtn');
   if (saveBtn) saveBtn.addEventListener('click', savePhoto);
+
+  const changePhotoBtn = $('#changePhoto');
+  if (changePhotoBtn) {
+    changePhotoBtn.addEventListener('click', () => {
+      cam.photo = null;
+      cam.saved = false;
+      diag.tags = new Set();
+      go('#/camera');
+    });
+  }
 
   const retakeBtn = $('#retakeBtn');
   if (retakeBtn) retakeBtn.addEventListener('click', () => { cam.photo = null; cam.saved = false; render(); });
