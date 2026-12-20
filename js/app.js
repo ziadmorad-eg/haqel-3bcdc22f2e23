@@ -39,9 +39,9 @@ const I18N = {
     egIntlNote: 'هذا البند مبني على مراجع دولية ولم أجد له مصدراً مصرياً موثّقاً في هذه النسخة. تعامل معه كمرجع عام حتى تؤكده من الإرشاد الزراعي.',
     egPartialNote: 'الأعراض والمسبب من مصدر مصري، وقائمة المواد الفعالة تحتاج تأكيداً من ملصق التسجيل المصري.',
     camTitle: 'الكاميرا',
-    camIntro: 'صوّر الورقة أو الثمرة المصابة. التطبيق لا يرسل الصورة بنفسه: زر المشاركة يفتح قائمة المشاركة في هاتفك، وتختار منها محادثتك مع المساعد وترسل الصورة هناك.',
-    camOpen: 'افتح الكاميرا وصوّر',
-    camChoose: 'اختر صورة من المعرض',
+    camIntro: 'صوّر الورقة أو الثمرة المصابة الآن بكاميرا هاتفك، أو اختر صورة موجودة على هاتفك من معرض الصور. التطبيق لا يرسل الصورة بنفسه: زر المشاركة يفتح قائمة المشاركة في هاتفك، وتختار منها محادثتك مع المساعد وترسل الصورة هناك.',
+    camOpen: 'صوّر الآن بكاميرا الهاتف',
+    camChoose: 'اختر صورة من معرض الصور',
     camLive: 'كاميرا مباشرة',
     camStop: 'إيقاف الكاميرا',
     camSend: 'مشاركة الصورة مع المساعد',
@@ -122,9 +122,9 @@ const I18N = {
     egIntlNote: 'This entry rests on international references; no verified Egyptian source was found for it in this version. Treat it as general until Egyptian extension confirms it.',
     egPartialNote: 'Symptoms and causal agent come from an Egyptian source; the ingredient list still needs checking against the Egyptian registered label.',
     camTitle: 'Camera',
-    camIntro: 'Photograph the affected leaf or fruit. The app does not send the photo itself: the share button opens the phone share sheet, and you pick your chat with the assistant and send it there.',
-    camOpen: 'Open the camera and shoot',
-    camChoose: 'Choose a photo',
+    camIntro: 'Photograph the affected leaf or fruit now with the phone camera, or pick a photo you already took from the gallery. The app does not send the photo itself: the share button opens the phone share sheet, and you pick your chat with the assistant and send it there.',
+    camOpen: 'Take a photo now',
+    camChoose: 'Pick a photo from the gallery',
     camLive: 'Live camera',
     camStop: 'Stop camera',
     camSend: 'Share the photo with the assistant',
@@ -589,8 +589,10 @@ function viewCamera() {
     </div>
 
     <div class="cam-actions">
-      <label class="btn btn-primary btn-block" for="fileIn">${esc(t('camOpen'))}</label>
-      <input id="fileIn" type="file" accept="image/*" capture="environment" hidden>
+      <label class="btn btn-primary btn-block" for="fileCam">${esc(t('camOpen'))}</label>
+      <input id="fileCam" type="file" accept="image/*" capture="environment" hidden>
+      <label class="btn btn-light btn-block" for="fileGal">${esc(t('camChoose'))}</label>
+      <input id="fileGal" type="file" accept="image/*" hidden>
       ${secure ? `<button type="button" class="btn btn-ghost btn-block" id="liveBtn">${esc(t('camLive'))}</button>` : `<div class="callout callout-info small">${esc(t('camHttps'))}</div>`}
       ${cam.photo ? `
         <button type="button" class="btn btn-amber btn-block" id="sendBtn">${esc(t('camSend'))}</button>
@@ -750,10 +752,11 @@ function wire() {
     });
   });
 
-  const fileIn = $('#fileIn');
-  if (fileIn) {
-    fileIn.addEventListener('change', async () => {
-      const f = fileIn.files && fileIn.files[0];
+  for (const id of ['fileCam', 'fileGal']) {
+    const inp = $('#' + id);
+    if (!inp) continue;
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0];
       if (!f) return;
       cam.photo = await downscale(f);
       cam.saved = false;
