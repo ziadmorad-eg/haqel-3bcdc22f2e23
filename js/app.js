@@ -19,7 +19,7 @@ const I18N = {
     resultsTitle: 'الاحتمالات',
     noSigns: 'لم تختر أي عرض بعد. اختر عرضاً واحداً على الأقل.',
     noMatch: 'لا يوجد بند يطابق هذه الأعراض في قاعدة البيانات. جرّب عرضاً آخر أو صوّر النبات وأرسله للمساعد.',
-    match: 'درجة المطابقة',
+    match: 'تطابق الأعراض',
     matched: 'يطابق ما اخترت',
     expect: 'علامات أخرى متوقعة — تحقق منها',
     conditions: 'الظروف الملائمة',
@@ -44,6 +44,8 @@ const I18N = {
     photoNone: 'لا توجد صورة بعد. ارجع إلى الكاميرا واختر صورة أولًا.',
     photoNote: 'الصورة للعرض والمراجعة فقط، ولا تُرسل ولا تُحلل داخل التطبيق.',
     likely: 'احتمال مرجّح',
+    weakSepTitle: 'الأعراض التي اخترتها لا تفرّق بين احتمالين',
+    weakSepBody: 'الاحتمالان الأولان متقاربان، فلا أقدّم أحدهما على الآخر. علامة واحدة زيادة تحسم الفرق:',
     confirmWhat: 'ما يؤكد التشخيص',
     confirmBody: 'رؤية الأعراض نفسها على أكثر من نبات في الحقل، أو فحص عينة في المعمل. النسبة هنا تعني مطابقة إجاباتك لبنود البطاقة، وليست تحليلًا للصورة.',
     stepCrop: '١ المحصول', stepPart: '٢ الجزء المصاب', stepSigns: '٣ شكل العَرَض',
@@ -107,10 +109,10 @@ const I18N = {
     pickCrop: 'Choose the crop',
     pickPart: 'Which part is affected?',
     pickSigns: 'What do you see? Choose everything that applies',
-    resultsTitle: 'Likely causes',
+    resultsTitle: 'Candidates',
     noSigns: 'Nothing selected yet. Choose at least one symptom.',
     noMatch: 'Nothing in the database matches those symptoms. Try another symptom, or photograph the plant and send it to the assistant.',
-    match: 'Match',
+    match: 'Symptom match',
     matched: 'Matches what you chose',
     expect: 'Other signs to check',
     conditions: 'Favourable conditions',
@@ -135,6 +137,8 @@ const I18N = {
     photoNone: 'No photo yet. Go back to the camera and choose one first.',
     photoNote: 'The photo is shown for reference only. It is not sent anywhere and it is not analysed in the app.',
     likely: 'Likely match',
+    weakSepTitle: 'Your signs do not separate two candidates',
+    weakSepBody: 'The top two are too close to call, so neither is put ahead. One more sign from the list settles it:',
     confirmWhat: 'What would confirm it',
     confirmBody: 'Seeing the same symptoms on more than one plant in the field, or checking a sample in a lab. The percentage is how well your answers match the card, not an analysis of the photo.',
     stepCrop: '1 Crop', stepPart: '2 Affected part', stepSigns: '3 Symptom pattern',
@@ -323,23 +327,59 @@ async function caseDel(id) {
 }
 
 /* ---------- diagnosis engine ---------- */
+/* Weighted symptom match. Every sign is weighted by how rare it is inside the
+   crop: a sign only one card carries counts far more than one seven cards
+   share. A ceiling tied to the strength of what was selected keeps a single
+   generic sign from reading as a confident answer. */
 function rank(cropId, part, selected) {
   const sel = new Set(selected);
   if (!sel.size) return [];
+  const pool = entriesFor(cropId).filter((e) => !e.book);
+  const N = pool.length || 1;
+  const count = {};
+  for (const e of pool) for (const tg of e.tags) count[tg] = (count[tg] || 0) + 1;
+  const spec = (id) => (N <= 1 ? 1 : 1 - ((count[id] || 1) - 1) / (N - 1));
+  const wgt = (id) => spec(id) + 0.25;
+  const selIds = [...sel];
+  const strength = selIds.reduce((a, id) => a + spec(id), 0);
+  const ceiling = 0.32 + 0.63 * Math.min(1, strength / 1.7);
+  const selW = selIds.reduce((a, id) => a + wgt(id), 0) || 1;
   const out = [];
-  for (const e of entriesFor(cropId)) {
-    if (e.book) continue;
+  for (const e of pool) {
     const hit = e.tags.filter((x) => sel.has(x));
     if (!hit.length) continue;
-    const union = new Set([...e.tags, ...sel]);
-    let s = hit.length / union.size;
+    const matchedW = hit.reduce((a, id) => a + wgt(id), 0);
+    const rest = e.tags.filter((x) => !sel.has(x));
+    const extraW = rest.reduce((a, id) => a + wgt(id), 0);
+    const coverage = matchedW / selW;
+    const extraRatio = extraW / (extraW + matchedW || 1);
+    let s = ceiling * coverage * (1 - 0.15 * extraRatio);
     const partMatch = e.parts.includes(part);
-    if (partMatch) s += 0.15;
-    if (e.parts.length === 1 && e.parts[0] === part) s += 0.05;
-    out.push({ e, s: Math.min(1, s), hit, rest: e.tags.filter((x) => !sel.has(x)), partMatch });
+    if (!partMatch) s *= 0.75;
+    else if (e.parts.length === 1) s += 0.03;
+    const matchedSpec = hit.reduce((a, id) => a + spec(id), 0);
+    out.push({ e, s: Math.min(0.95, s), hit, rest, partMatch, matchedSpec, spec });
   }
-  out.sort((a, b) => b.s - a.s || a.e.id.localeCompare(b.e.id));
+  out.sort((a, b) => b.s - a.s || b.matchedSpec - a.matchedSpec || a.e.id.localeCompare(b.e.id));
   return out;
+}
+
+/* When the top two sit within 3 points the app says so instead of putting one
+   of them ahead, and names the one sign that would separate them. */
+function separation(rows) {
+  if (rows.length < 2 || rows[0].s - rows[1].s >= 0.03) return null;
+  const sign = (r) => r.rest.slice().sort((a, b) => r.spec(b) - r.spec(a))[0];
+  return { a: rows[0], b: rows[1], signA: sign(rows[0]), signB: sign(rows[1]) };
+}
+
+function sepCallout(sep) {
+  if (!sep) return '';
+  const line = (r, id) => `<li><b>${esc(entryName(r.e))}</b>${id ? ` — ${esc(pick(TAG_BY_ID[id]))}` : ''}</li>`;
+  return `<div class="callout callout-warn small">
+    <b>${esc(t('weakSepTitle'))}</b>
+    <div style="margin-top:4px">${esc(t('weakSepBody'))}</div>
+    <ul style="margin:6px 0 0;padding-inline-start:18px">${line(sep.a, sep.signA)}${line(sep.b, sep.signB)}</ul>
+  </div>`;
 }
 
 /* ---------- views ---------- */
@@ -489,6 +529,7 @@ function viewKey(cropId, partId) {
   const tagIds = [...new Set(candidates.flatMap((e) => e.tags))];
   const tagList = tagIds.map((id) => TAG_BY_ID[id]).filter(Boolean);
   const results = rank(cropId, partId, [...diag.tags]);
+  const sep = separation(results);
 
   return `<div class="stack fade">
     <a class="btn btn-ghost" href="#/key/${cropId}" style="align-self:flex-start">${LANG==='ar'?'→':'←'} ${esc(t('back'))}</a>
@@ -507,6 +548,7 @@ function viewKey(cropId, partId) {
 
     <section class="stack" id="results">
       <h2>${esc(t('resultsTitle'))}</h2>
+      ${sepCallout(sep)}
       ${!diag.tags.size ? `<div class="empty">${esc(t('noSigns'))}</div>` :
         (!results.length ? `<div class="empty">${esc(t('noMatch'))}</div>` :
           results.slice(0, 6).map((r) => `
@@ -595,6 +637,7 @@ function viewPhotoDiag(cropId, partId) {
   const tagIds = [...new Set(candidates.flatMap((e) => e.tags))];
   const tagList = tagIds.map((id) => TAG_BY_ID[id]).filter(Boolean);
   const results = rank(cropId, partId, [...diag.tags]).slice(0, 3);
+  const sep = separation(results);
 
   return `<div class="stack fade">
     <a class="btn btn-ghost" href="#/photo/${cropId}" style="align-self:flex-start">${LANG === 'ar' ? '→' : '←'} ${esc(t('back'))}</a>
@@ -614,13 +657,14 @@ function viewPhotoDiag(cropId, partId) {
 
     <section class="stack" id="results">
       <h2>${esc(t('resultsTitle'))}</h2>
+      ${sepCallout(sep)}
       ${!diag.tags.size ? `<div class="empty">${esc(t('noSigns'))}</div>` :
         (!results.length ? `<div class="empty">${esc(t('noMatch'))}</div>` :
-          results.map((r) => `
+          results.map((r, i) => `
             <article class="result">
               <div class="row-between" style="align-items:flex-start">
                 <div class="grow">
-                  <div class="tiny muted">${esc(t('likely'))}</div>
+                  ${i === 0 && !sep ? `<div class="tiny muted">${esc(t('likely'))}</div>` : ''}
                   <h3>${esc(entryName(r.e))}</h3>
                   <div class="sci">${esc(r.e.sci)}</div>
                 </div>
