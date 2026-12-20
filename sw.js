@@ -1,5 +1,5 @@
 /* حقل — عامل الخدمة: تخزين كل الملفات للعمل بدون إنترنت */
-const CACHE = 'haqel-v2';
+const CACHE = 'haqel-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css',
