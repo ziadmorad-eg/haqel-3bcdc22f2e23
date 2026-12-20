@@ -39,7 +39,15 @@ const I18N = {
     egIntlNote: 'هذا البند مبني على مراجع دولية ولم أجد له مصدراً مصرياً موثّقاً في هذه النسخة. تعامل معه كمرجع عام حتى تؤكده من الإرشاد الزراعي.',
     egPartialNote: 'الأعراض والمسبب من مصدر مصري، وقائمة المواد الفعالة تحتاج تأكيداً من ملصق التسجيل المصري.',
     camTitle: 'الكاميرا',
-    camIntro: 'صوّر الورقة أو الثمرة المصابة الآن بكاميرا هاتفك، أو اختر صورة موجودة على هاتفك من معرض الصور. التطبيق لا يرسل الصورة بنفسه: زر المشاركة يفتح قائمة المشاركة في هاتفك، وتختار منها محادثتك مع المساعد وترسل الصورة هناك.',
+    photoDiag: 'شخّص الصورة داخل التطبيق',
+    photoDiagIntro: 'التطبيق لا يحلل الصورة آليًا. الصورة معك للمراجعة، والتشخيص مبني على إجاباتك: المحصول، الجزء المصاب، وشكل العَرَض. النتيجة أقرب ثلاثة احتمالات من قاعدة البيانات، وكل احتمال يفتح بطاقته.',
+    photoNone: 'لا توجد صورة بعد. ارجع إلى الكاميرا واختر صورة أولًا.',
+    photoNote: 'الصورة للعرض والمراجعة فقط، ولا تُرسل ولا تُحلل داخل التطبيق.',
+    likely: 'احتمال مرجّح',
+    confirmWhat: 'ما يؤكد التشخيص',
+    confirmBody: 'رؤية الأعراض نفسها على أكثر من نبات في الحقل، أو فحص عينة في المعمل. النسبة هنا تعني مطابقة إجاباتك لبنود البطاقة، وليست تحليلًا للصورة.',
+    stepCrop: '١ المحصول', stepPart: '٢ الجزء المصاب', stepSigns: '٣ شكل العَرَض',
+    camIntro: 'صوّر الورقة أو الثمرة المصابة الآن بكاميرا هاتفك، أو اختر صورة موجودة على هاتفك من معرض الصور. بعد اختيار الصورة، اضغط «شخّص الصورة داخل التطبيق» لتصل إلى أقرب الاحتمالات من قاعدة البيانات. زر المشاركة اختياري، ويفتح قائمة المشاركة في هاتفك إن أردت أن ترسلها للمساعد.',
     camOpen: 'صوّر الآن بكاميرا الهاتف',
     camChoose: 'اختر صورة من معرض الصور',
     camLive: 'كاميرا مباشرة',
@@ -122,7 +130,15 @@ const I18N = {
     egIntlNote: 'This entry rests on international references; no verified Egyptian source was found for it in this version. Treat it as general until Egyptian extension confirms it.',
     egPartialNote: 'Symptoms and causal agent come from an Egyptian source; the ingredient list still needs checking against the Egyptian registered label.',
     camTitle: 'Camera',
-    camIntro: 'Photograph the affected leaf or fruit now with the phone camera, or pick a photo you already took from the gallery. The app does not send the photo itself: the share button opens the phone share sheet, and you pick your chat with the assistant and send it there.',
+    photoDiag: 'Diagnose the photo in the app',
+    photoDiagIntro: 'The app does not analyse the photo itself. The photo stays with you for reference, and the diagnosis is built from your answers: the crop, the affected part, and the symptom pattern. You get the three closest candidates from the database, and each one opens its card.',
+    photoNone: 'No photo yet. Go back to the camera and choose one first.',
+    photoNote: 'The photo is shown for reference only. It is not sent anywhere and it is not analysed in the app.',
+    likely: 'Likely match',
+    confirmWhat: 'What would confirm it',
+    confirmBody: 'Seeing the same symptoms on more than one plant in the field, or checking a sample in a lab. The percentage is how well your answers match the card, not an analysis of the photo.',
+    stepCrop: '1 Crop', stepPart: '2 Affected part', stepSigns: '3 Symptom pattern',
+    camIntro: 'Photograph the affected leaf or fruit now with the phone camera, or pick a photo you already took from the gallery. Once you have a photo, tap “Diagnose the photo in the app” to reach the closest candidates from the database. Sharing is optional: it opens the phone share sheet if you want to send the photo to the assistant.',
     camOpen: 'Take a photo now',
     camChoose: 'Pick a photo from the gallery',
     camLive: 'Live camera',
@@ -518,6 +534,115 @@ function viewKey(cropId, partId) {
   </div>`;
 }
 
+function viewPhotoDiag(cropId, partId) {
+  if (!cam.photo) {
+    return `<div class="stack fade">
+      <h1>${esc(t('photoDiag'))}</h1>
+      <div class="empty">${esc(t('photoNone'))}</div>
+      <a class="btn btn-primary btn-block" href="#/camera">${esc(t('camTitle'))}</a>
+    </div>`;
+  }
+
+  const shot = `
+    <div class="shot-strip"><img src="${cam.photo}" alt="${esc(t('photoDiag'))}"></div>
+    <div class="tiny muted">${esc(t('photoNote'))}</div>`;
+
+  const head = `<h1>${esc(t('photoDiag'))}</h1>`;
+
+  if (!cropId) {
+    const groups = GROUPS.map((g) => {
+      const crops = CROPS.filter((c) => c.group === g.id && entriesFor(c.id).length);
+      if (!crops.length) return '';
+      return `<section class="stack"><h2>${esc(pick(g))}</h2>
+        <div class="crop-grid">${crops.map((c) => `
+          <a class="crop-tile" href="#/photo/${c.id}">
+            <span class="crop-ico">${icon(c.id)}</span>
+            <span class="crop-name">${esc(pick(c))}</span>
+          </a>`).join('')}</div></section>`;
+    }).join('');
+    return `<div class="stack fade">
+      <a class="btn btn-ghost" href="#/camera" style="align-self:flex-start">${LANG === 'ar' ? '→' : '←'} ${esc(t('camTitle'))}</a>
+      ${head}
+      <p class="lede">${esc(t('photoDiagIntro'))}</p>
+      ${shot}
+      <div class="steps"><i class="step-dot on"></i><i class="step-dot"></i><i class="step-dot"></i></div>
+      <h2>${esc(t('stepCrop'))}</h2>
+      ${groups}
+    </div>`;
+  }
+
+  const c = CROP_BY_ID[cropId];
+  if (!partId) {
+    diag.crop = cropId; diag.part = null; diag.tags = new Set();
+    return `<div class="stack fade">
+      <a class="btn btn-ghost" href="#/photo" style="align-self:flex-start">${LANG === 'ar' ? '→' : '←'} ${esc(t('back'))}</a>
+      ${shot}
+      <div class="steps"><i class="step-dot on"></i><i class="step-dot"></i><i class="step-dot"></i></div>
+      <div class="row-between"><h1 style="margin:0">${esc(pick(c))}</h1></div>
+      <h2>${esc(t('stepPart'))}</h2>
+      <div class="rows">
+        ${PARTS.map((p) => `<a class="row-card" href="#/photo/${cropId}/${p.id}">
+            <span class="row-ico" aria-hidden="true">${partIcon(p.id)}</span>
+            <span class="grow"><span class="row-title">${esc(pick(p))}</span></span>
+            <span class="chev" aria-hidden="true">›</span></a>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  diag.crop = cropId; diag.part = partId;
+  const part = PART_BY_ID[partId] || PARTS[0];
+  const candidates = entriesFor(cropId).filter((e) => e.parts.includes(partId));
+  const tagIds = [...new Set(candidates.flatMap((e) => e.tags))];
+  const tagList = tagIds.map((id) => TAG_BY_ID[id]).filter(Boolean);
+  const results = rank(cropId, partId, [...diag.tags]).slice(0, 3);
+
+  return `<div class="stack fade">
+    <a class="btn btn-ghost" href="#/photo/${cropId}" style="align-self:flex-start">${LANG === 'ar' ? '→' : '←'} ${esc(t('back'))}</a>
+    ${shot}
+    <div class="steps"><i class="step-dot on"></i><i class="step-dot on"></i><i class="step-dot ${diag.tags.size ? 'on' : ''}"></i></div>
+    <div class="row-between">
+      <h1 style="margin:0">${esc(pick(c))}</h1>
+      <span class="badge b-eg">${esc(pick(part))}</span>
+    </div>
+
+    <section class="stack">
+      <h2>${esc(t('stepSigns'))}</h2>
+      <div class="chips" id="tags">
+        ${tagList.map((tg) => `<button type="button" class="chip" data-tag="${tg.id}" aria-pressed="${diag.tags.has(tg.id) ? 'true' : 'false'}">${esc(pick(tg))}</button>`).join('')}
+      </div>
+    </section>
+
+    <section class="stack" id="results">
+      <h2>${esc(t('resultsTitle'))}</h2>
+      ${!diag.tags.size ? `<div class="empty">${esc(t('noSigns'))}</div>` :
+        (!results.length ? `<div class="empty">${esc(t('noMatch'))}</div>` :
+          results.map((r) => `
+            <article class="result">
+              <div class="row-between" style="align-items:flex-start">
+                <div class="grow">
+                  <div class="tiny muted">${esc(t('likely'))}</div>
+                  <h3>${esc(entryName(r.e))}</h3>
+                  <div class="sci">${esc(r.e.sci)}</div>
+                </div>
+                ${kindBadge(r.e.k)}
+              </div>
+              <div class="match" aria-hidden="true"><i style="width:${Math.round(r.s * 100)}%"></i></div>
+              <div class="small muted">${esc(t('match'))}: ${Math.round(r.s * 100)}%</div>
+              <div class="why" style="margin-top:8px">
+                <b class="ok">✔ ${esc(t('matched'))}:</b> ${r.hit.map((id) => esc(pick(TAG_BY_ID[id]))).join(' · ')}
+              </div>
+              ${r.rest.length ? `<div class="why"><b class="no">＋ ${esc(t('expect'))}:</b> ${r.rest.map((id) => esc(pick(TAG_BY_ID[id]))).join(' · ')}</div>` : ''}
+              <div class="why" style="margin-top:6px"><b>${esc(t('conditions'))}:</b> ${esc(pick(r.e.cond))}</div>
+              <div class="why" style="margin-top:6px"><b>${esc(t('confirmWhat'))}:</b> ${esc(t('confirmBody'))}</div>
+              <a class="btn btn-light btn-block" style="margin-top:12px" href="#/entry/${r.e.id}">${esc(t('openEntry'))}</a>
+            </article>`).join(''))
+      }
+    </section>
+
+    <div class="callout callout-info small">${esc(t('keyDisclaimer'))}</div>
+  </div>`;
+}
+
 function viewEntry(id) {
   const e = ENTRY_BY_ID[id];
   if (!e) return viewHome();
@@ -595,7 +720,8 @@ function viewCamera() {
       <input id="fileGal" type="file" accept="image/*" hidden>
       ${secure ? `<button type="button" class="btn btn-ghost btn-block" id="liveBtn">${esc(t('camLive'))}</button>` : `<div class="callout callout-info small">${esc(t('camHttps'))}</div>`}
       ${cam.photo ? `
-        <button type="button" class="btn btn-amber btn-block" id="sendBtn">${esc(t('camSend'))}</button>
+        <a class="btn btn-primary btn-block" href="#/photo">${esc(t('photoDiag'))}</a>
+        <button type="button" class="btn btn-light btn-block" id="sendBtn">${esc(t('camSend'))}</button>
         <div class="row" style="gap:10px">
           <button type="button" class="btn btn-light grow" id="saveBtn">${cam.saved ? '✓ ' + esc(t('camSaved')) : esc(t('camSave'))}</button>
           <button type="button" class="btn btn-ghost grow" id="retakeBtn">${esc(t('camRetake'))}</button>
@@ -705,6 +831,14 @@ function render() {
   }
   else if (seg[0] === 'entry') html = viewEntry(seg[1]);
   else if (seg[0] === 'camera') html = viewCamera();
+  else if (seg[0] === 'photo') {
+    if (seg[1] && seg[2]) {
+      diag.crop = seg[1]; diag.part = seg[2];
+      const tq = new URLSearchParams(queryPart || '').get('t');
+      if (tq !== null) diag.tags = new Set(tq.split(',').filter((x) => TAG_BY_ID[x]));
+    }
+    html = viewPhotoDiag(seg[1], seg[2]);
+  }
   else if (seg[0] === 'cases') html = viewCases(CASES);
   else if (seg[0] === 'about') html = viewAbout();
   else html = viewHome();
@@ -718,7 +852,7 @@ function render() {
     const k = a.dataset.tab;
     const on = (k === 'home' && (!seg.length || seg[0] === '' || seg[0] === 'crop' || seg[0] === 'entry' || seg[0] === 'search'))
       || (k === 'key' && seg[0] === 'key')
-      || (k === 'camera' && seg[0] === 'camera')
+      || (k === 'camera' && (seg[0] === 'camera' || seg[0] === 'photo'))
       || (k === 'about' && (seg[0] === 'about' || seg[0] === 'cases'));
     a.classList.toggle('active', on);
   });
